@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ФП ShadowTLS — Тотем из Скина</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --panel: #16162a;
+    --border: #2a2a4a;
+    --gold: #f5c842;
+    --green: #3ddc84;
+    --purple: #9b59ff;
+    --text: #e8e8f0;
+    --text2: #9090b0;
+    --glow-gold: 0 0 20px rgba(245,200,66,0.4), 0 0 40px rgba(245,200,66,0.15);
+    --glow-green: 0 0 20px rgba(61,220,132,0.4);
+    --glow-purple: 0 0 20px rgba(155,89,255,0.5);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(155,89,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(155,89,255,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: gridMove 20s linear infinite;
+    pointer-events: none; z-index: 0;
+  }
+  @keyframes gridMove { 0%{background-position:0 0}100%{background-position:40px 40px} }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 15% 20%, rgba(245,200,66,0.6), transparent),
+      radial-gradient(1px 1px at 80% 10%, rgba(61,220,132,0.5), transparent),
+      radial-gradient(1px 1px at 45% 75%, rgba(245,200,66,0.4), transparent),
+      radial-gradient(1px 1px at 90% 60%, rgba(155,89,255,0.6), transparent),
+      radial-gradient(2px 2px at 70% 40%, rgba(245,200,66,0.3), transparent);
+    pointer-events: none; z-index: 0;
+  }
+  .wrapper { position:relative; z-index:1; max-width:920px; margin:0 auto; padding:0 20px 60px; }
+
+  /* HEADER */
+  header { text-align:center; padding:50px 20px 30px; }
+  .logo-badge {
+    display:inline-block; background:linear-gradient(135deg,#1a1a2e,#16162a);
+    border:1px solid var(--gold); border-radius:4px;
+    padding:6px 18px; font-family:'Press Start 2P',monospace; font-size:10px;
+    color:var(--gold); letter-spacing:2px; box-shadow:var(--glow-gold);
+    margin-bottom:20px; animation:badgePulse 3s ease-in-out infinite;
+  }
+  @keyframes badgePulse {
+    0%,100%{box-shadow:var(--glow-gold)}
+    50%{box-shadow:0 0 30px rgba(245,200,66,0.7),0 0 60px rgba(245,200,66,0.3)}
+  }
+  h1 { font-family:'Press Start 2P',monospace; font-size:clamp(13px,2.8vw,21px); line-height:1.7; color:#fff; text-shadow:0 0 30px rgba(155,89,255,0.8); margin-bottom:10px; }
+  h1 .ag { color:var(--gold); text-shadow:var(--glow-gold); }
+  h1 .agr { color:var(--green); text-shadow:var(--glow-green); }
+  .subtitle { color:var(--text2); font-size:15px; letter-spacing:1px; margin-top:10px; }
+  .totem-decor { font-size:50px; margin:20px 0 10px; animation:float 4s ease-in-out infinite; filter:drop-shadow(0 0 20px rgba(245,200,66,0.6)); }
+  @keyframes float { 0%,100%{transform:translateY(0) rotate(-5deg)} 50%{transform:translateY(-12px) rotate(5deg)} }
+
+  /* PANELS */
+  .panel { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:28px; margin-bottom:22px; position:relative; overflow:hidden; transition:border-color .3s; }
+  .panel::before { content:''; position:absolute; top:0;left:0;right:0; height:2px; background:linear-gradient(90deg,transparent,var(--purple),transparent); opacity:.6; }
+  .panel:hover { border-color:rgba(155,89,255,.4); }
+  .panel-title { font-family:'Press Start 2P',monospace; font-size:10px; color:var(--purple); letter-spacing:2px; margin-bottom:20px; text-transform:uppercase; }
+  .panel-title::before { content:'▶ '; color:var(--gold); }
+
+  /* UPLOAD */
+  .upload-zone { border:2px dashed var(--border); border-radius:8px; padding:46px 30px; text-align:center; cursor:pointer; transition:all .3s; background:rgba(10,10,20,.5); position:relative; }
+  .upload-zone:hover,.upload-zone.drag-over { border-color:var(--purple); background:rgba(155,89,255,.05); box-shadow:inset 0 0 30px rgba(155,89,255,.08); }
+  .upload-zone input[type="file"] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+  .upload-icon { font-size:44px; margin-bottom:14px; display:block; filter:drop-shadow(0 0 10px rgba(155,89,255,.5)); }
+  .upload-label { font-size:17px; font-weight:700; color:var(--text); margin-bottom:8px; }
+  .upload-hint { color:var(--text2); font-size:13px; }
+
+  /* MODE TABS */
+  .mode-tabs { display:flex; gap:0; border:1px solid var(--border); border-radius:8px; overflow:hidden; margin-bottom:18px; }
+  .mode-tab {
+    flex:1; padding:14px 10px; text-align:center; cursor:pointer;
+    font-family:'Press Start 2P',monospace; font-size:9px; letter-spacing:1px;
+    color:var(--text2); background:rgba(10,10,20,.5);
+    transition:all .25s; border:none; outline:none;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .mode-tab .tab-icon { font-size:28px; }
+  .mode-tab:hover { color:var(--text); background:rgba(155,89,255,.07); }
+  .mode-tab.active { color:var(--gold); background:rgba(245,200,66,.08); box-shadow:inset 0 -2px 0 var(--gold); }
+  .mode-tab-desc { font-family:'Rajdhani',sans-serif; font-size:12px; letter-spacing:.5px; color:var(--text2); margin-top:2px; }
+  .mode-tab.active .mode-tab-desc { color:var(--text2); }
+
+  /* TOGGLES */
+  .toggle-row { display:flex; align-items:center; gap:12px; padding:12px 14px; background:rgba(10,10,20,.6); border:1px solid var(--border); border-radius:6px; cursor:pointer; user-select:none; transition:all .25s; margin-bottom:10px; }
+  .toggle-row:hover { border-color:var(--green); }
+  .toggle-row.active { border-color:var(--green); background:rgba(61,220,132,.06); }
+  .toggle-row.disabled { opacity:.35; pointer-events:none; }
+  .toggle-switch { width:36px;height:20px;background:var(--border);border-radius:10px;position:relative;transition:background .25s;flex-shrink:0; }
+  .toggle-row.active .toggle-switch { background:var(--green); box-shadow:0 0 10px rgba(61,220,132,.4); }
+  .toggle-switch::after { content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .25s; }
+  .toggle-row.active .toggle-switch::after { transform:translateX(16px); }
+  .toggle-text strong { display:block; font-size:14px; font-weight:700; }
+  .toggle-text span { font-size:12px; color:var(--text2); }
+
+  /* PREVIEW */
+  .preview-area { display:none; gap:24px; align-items:center; flex-wrap:wrap; }
+  .preview-area.visible { display:flex; }
+  .preview-box { flex:1; min-width:160px; text-align:center; }
+  .preview-label { font-size:10px; font-family:'Press Start 2P',monospace; color:var(--text2); margin-bottom:12px; letter-spacing:1px; }
+  .preview-canvas-wrap { background:repeating-conic-gradient(#1a1a2a 0% 25%,#12121e 0% 50%) 0 0/16px 16px; border:1px solid var(--border); border-radius:6px; padding:10px; display:inline-block; }
+  .preview-canvas-wrap canvas { display:block; image-rendering:pixelated; image-rendering:crisp-edges; }
+  .totem-size-label { font-size:10px; font-family:'Press Start 2P',monospace; color:var(--gold); margin-top:8px; letter-spacing:1px; }
+
+  /* SIZE / VERSION */
+  .size-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .size-btn { padding:8px 16px; border:1px solid var(--border); border-radius:4px; background:rgba(10,10,20,.6); color:var(--text2); cursor:pointer; font-family:'Rajdhani',sans-serif; font-size:14px; font-weight:600; transition:all .2s; }
+  .size-btn:hover { border-color:var(--purple); color:var(--text); }
+  .size-btn.active { border-color:var(--purple); color:var(--purple); background:rgba(155,89,255,.1); box-shadow:var(--glow-purple); }
+
+  /* GENERATE */
+  #generateBtn { width:100%;padding:18px;background:linear-gradient(135deg,#7c3aed,#9b59ff,#6d28d9);border:none;border-radius:8px;color:#fff;font-family:'Press Start 2P',monospace;font-size:13px;cursor:pointer;letter-spacing:2px;transition:all .3s;box-shadow:0 4px 20px rgba(155,89,255,.4);position:relative;overflow:hidden; }
+  #generateBtn::before { content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:linear-gradient(45deg,transparent 30%,rgba(255,255,255,.15) 50%,transparent 70%);transform:translateX(-100%);transition:transform .5s; }
+  #generateBtn:hover::before { transform:translateX(100%); }
+  #generateBtn:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(155,89,255,.6); }
+  #generateBtn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+
+  /* PROGRESS */
+  .progress-bar-wrap { width:100%;height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:12px;display:none; }
+  .progress-bar-fill { height:100%;background:linear-gradient(90deg,var(--purple),var(--gold));border-radius:2px;width:0%;transition:width .3s; }
+
+  /* DOWNLOAD */
+  #downloadSection { display:none; animation:fadeUp .5s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+  .success-banner { display:flex;align-items:center;gap:16px;padding:18px;background:rgba(61,220,132,.08);border:1px solid rgba(61,220,132,.3);border-radius:8px;margin-bottom:14px; }
+  .success-icon { font-size:34px; flex-shrink:0; }
+  .success-text strong { display:block; font-size:16px; font-weight:700; color:var(--green); }
+  .success-text span { font-size:13px; color:var(--text2); }
+  #downloadBtn { display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;background:linear-gradient(135deg,#1a6b3a,#22883f,#1a6b3a);border:1px solid var(--green);border-radius:8px;color:#fff;font-family:'Press Start 2P',monospace;font-size:11px;cursor:pointer;letter-spacing:2px;text-decoration:none;box-shadow:0 4px 20px rgba(61,220,132,.3);transition:all .3s; }
+  #downloadBtn:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(61,220,132,.5); }
+
+  /* STEPS */
+  .steps { counter-reset:step; list-style:none; display:flex; flex-direction:column; gap:10px; }
+  .steps li { counter-increment:step; display:flex; align-items:flex-start; gap:12px; padding:13px 15px; background:rgba(10,10,20,.4); border-radius:6px; border:1px solid var(--border); font-size:14px; line-height:1.5; }
+  .steps li::before { content:counter(step); width:26px;height:26px; background:var(--purple); border-radius:4px; display:flex;align-items:center;justify-content:center; font-family:'Press Start 2P',monospace; font-size:9px; flex-shrink:0; box-shadow:0 0 10px rgba(155,89,255,.4); }
+  .steps li code { background:rgba(155,89,255,.15); border:1px solid rgba(155,89,255,.3); border-radius:3px; padding:1px 5px; font-family:monospace; font-size:13px; color:var(--purple); }
+
+  footer { text-align:center; padding:36px 20px 20px; border-top:1px solid var(--border); margin-top:16px; }
+  .footer-logo { font-family:'Press Start 2P',monospace; font-size:12px; color:var(--gold); text-shadow:var(--glow-gold); margin-bottom:10px; }
+  .footer-sub { color:var(--text2); font-size:13px; }
+  .pixel-divider { text-align:center; color:var(--border); font-size:20px; letter-spacing:4px; margin:8px 0; }
+
+  input[type="text"] { width:100%;padding:10px 14px;background:rgba(10,10,20,.7);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:15px;outline:none;transition:border-color .2s; }
+  input[type="text"]:focus { border-color:var(--purple); }
+
+  .notice-box { margin-top:12px;padding:11px 14px;background:rgba(245,200,66,.06);border:1px solid rgba(245,200,66,.2);border-radius:6px;font-size:13px;color:var(--text2); }
+
+  @media(max-width:560px){
+    .mode-tab{font-size:8px;padding:12px 6px;}
+    .mode-tab .tab-icon{font-size:22px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-badge">ФП ShadowTLS</div>
+    <div class="totem-decor">🗿</div>
+    <h1><span class="ag">Тотем</span> из <span class="agr">Скина</span></h1>
+    <p class="subtitle">Загрузи скин или фото — получи рабочий ресурспак для Minecraft</p>
+  </header>
+
+  <!-- UPLOAD -->
+  <div class="panel">
+    <div class="panel-title">Загрузка изображения</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept="image/*">
+      <span class="upload-icon">📁</span>
+      <div class="upload-label">Перетащи файл или нажми для выбора</div>
+      <div class="upload-hint">PNG скин (64×64 или 64×32) · Любое фото/картинка</div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <div class="toggle-row" id="skinToggle">
+        <div class="toggle-switch"></div>
+        <div class="toggle-text">
+          <strong>🎮 Это Minecraft-скин</strong>
+          <span>Включает режим персонажа и вырезку лица из скина</span>
+        </div>
+      </div>
+      <div class="toggle-row disabled" id="overlayToggle">
+        <div class="toggle-switch"></div>
+        <div class="toggle-text">
+          <strong>✨ Второй слой (шляпа / куртка)</strong>
+          <span>Наложить overlay поверх лица и тела</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODE SELECT -->
+  <div class="panel" id="modePanel" style="display:none">
+    <div class="panel-title">Тип тотема</div>
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tabFace" onclick="setMode('face')">
+        <span class="tab-icon">😊</span>
+        ТОЛЬКО ЛИЦО
+        <span class="mode-tab-desc">Лицо со скина или любое фото</span>
+      </button>
+      <button class="mode-tab" id="tabChar" onclick="setMode('char')">
+        <span class="tab-icon">🧍</span>
+        ПЕРСОНАЖ
+        <span class="mode-tab-desc">Мини-чиби как в тотеме</span>
+      </button>
+    </div>
+    <div id="charNotice" style="display:none">
+      <div class="notice-box">⚠️ Режим «Персонаж» работает только со скинами Minecraft (64×64). Включи переключатель «Это Minecraft-скин».</div>
+    </div>
+  </div>
+
+  <!-- PREVIEW -->
+  <div class="panel" id="previewPanel" style="display:none">
+    <div class="panel-title">Превью</div>
+    <div class="preview-area visible" id="previewArea">
+      <div class="preview-box">
+        <div class="preview-label">Исходник</div>
+        <div class="preview-canvas-wrap">
+          <canvas id="previewOriginal" style="max-width:180px;max-height:180px;"></canvas>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;padding:16px;">
+        <div style="font-size:28px;color:var(--gold);">→</div>
+      </div>
+      <div class="preview-box">
+        <div class="preview-label">Результат (тотем)</div>
+        <div class="preview-canvas-wrap">
+          <canvas id="previewTotem" style="width:128px;height:128px;"></canvas>
+        </div>
+        <div class="totem-size-label" id="totemSizeLabel">16×16 px</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div class="panel" id="settingsPanel" style="display:none">
+    <div class="panel-title">Настройки ресурспака</div>
+
+    <div style="margin-bottom:18px;">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:9px;letter-spacing:1px;">РАЗМЕР ТЕКСТУРЫ</div>
+      <div class="size-row" id="sizeRow">
+        <button class="size-btn active" data-size="16">16×16</button>
+        <button class="size-btn" data-size="32">32×32</button>
+        <button class="size-btn" data-size="64">64×64</button>
+        <button class="size-btn" data-size="128">128×128</button>
+      </div>
+      <div style="font-size:12px;color:var(--text2);">Ванилла Minecraft: 16×16 · Большие размеры требуют OptiFine/Sodium</div>
+    </div>
+
+    <div style="margin-bottom:18px;">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:9px;letter-spacing:1px;">ВЕРСИЯ ИГРЫ</div>
+      <div class="size-row" id="versionRow">
+        <button class="size-btn active" data-pack="15">1.20+</button>
+        <button class="size-btn" data-pack="9">1.17–1.19</button>
+        <button class="size-btn" data-pack="6">1.13–1.16</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:18px;">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:9px;letter-spacing:1px;">ИМЯ РЕСУРСПАКА</div>
+      <input type="text" id="packName" value="ShadowTLS Totem">
+    </div>
+
+    <button id="generateBtn" disabled>⚡ СГЕНЕРИРОВАТЬ РЕСУРСПАК</button>
+    <div class="progress-bar-wrap" id="progressWrap">
+      <div class="progress-bar-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <!-- DOWNLOAD -->
+  <div class="panel" id="downloadSection">
+    <div class="success-banner">
+      <div class="success-icon">✅</div>
+      <div class="success-text">
+        <strong>Ресурспак готов!</strong>
+        <span>Распакуй .zip в папку resourcepacks или оставь архивом</span>
+      </div>
+    </div>
+    <a id="downloadBtn" href="#" download="totem_resourcepack.zip">⬇&nbsp;&nbsp;СКАЧАТЬ РЕСУРСПАК (.ZIP)</a>
+  </div>
+
+  <!-- HOW TO -->
+  <div class="panel">
+    <div class="panel-title">Как установить</div>
+    <ol class="steps">
+      <li>Скачай сгенерированный <strong>.zip</strong> файл</li>
+      <li>Открой Minecraft → Настройки → <strong>Ресурспаки</strong></li>
+      <li>Нажми <strong>«Открыть папку ресурспаков»</strong></li>
+      <li>Перетащи <code>.zip</code> файл в открытую папку</li>
+      <li>Выбери ресурспак в списке и нажми стрелку <strong>→</strong></li>
+      <li>Нажми <strong>Готово</strong> и наслаждайся!</li>
+    </ol>
+    <div class="notice-box" style="margin-top:14px;">
+      💡 <strong style="color:var(--gold)">Совет:</strong> Ресурспак меняет только текстуру тотема бессмертия — остальной контент не затронут.
+    </div>
+  </div>
+
+  <div class="pixel-divider">■ □ ■ □ ■ □ ■ □ ■ □ ■</div>
+</div>
+
+<footer>
+  <div class="footer-logo">ФП ShadowTLS</div>
+  <div class="footer-sub">Minecraft Resource Pack Generator &nbsp;·&nbsp; Totem of Undying</div>
+</footer>
+
+<!-- Hidden work canvas -->
+<canvas id="workCanvas" style="display:none"></canvas>
+
+<script>
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+const S = {
+  loaded: false,
+  isSkin: false,
+  overlay: false,
+  mode: 'face',       // 'face' | 'char'
+  texSize: 16,
+  packFmt: 15,
+  img: null,
+};
+
+// ══════════════════════════════════════════════
+//  REFS
+// ══════════════════════════════════════════════
+const fileInput       = document.getElementById('fileInput');
+const uploadZone      = document.getElementById('uploadZone');
+const skinToggle      = document.getElementById('skinToggle');
+const overlayToggle   = document.getElementById('overlayToggle');
+const modePanel       = document.getElementById('modePanel');
+const charNotice      = document.getElementById('charNotice');
+const previewPanel    = document.getElementById('previewPanel');
+const settingsPanel   = document.getElementById('settingsPanel');
+const downloadSection = document.getElementById('downloadSection');
+const canvasOrig      = document.getElementById('previewOriginal');
+const canvasTotem     = document.getElementById('previewTotem');
+const ctxOrig         = canvasOrig.getContext('2d');
+const ctxTotem        = canvasTotem.getContext('2d');
+const workCanvas      = document.getElementById('workCanvas');
+const ctxWork         = workCanvas.getContext('2d');
+const generateBtn     = document.getElementById('generateBtn');
+const downloadBtn     = document.getElementById('downloadBtn');
+const progressWrap    = document.getElementById('progressWrap');
+const progressFill    = document.getElementById('progressFill');
+const packNameInput   = document.getElementById('packName');
+const totemSizeLabel  = document.getElementById('totemSizeLabel');
+
+// ══════════════════════════════════════════════
+//  UPLOAD
+// ══════════════════════════════════════════════
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  const reader = new FileReader();
+  reader.onload = evt => {
+    const img = new Image();
+    img.onload = () => {
+      S.img = img;
+      S.loaded = true;
+
+      // Original preview
+      const maxP = 180;
+      const sc = Math.min(maxP / img.width, maxP / img.height, 1);
+      canvasOrig.width  = Math.round(img.width  * sc);
+      canvasOrig.height = Math.round(img.height * sc);
+      canvasOrig.style.width  = canvasOrig.width  + 'px';
+      canvasOrig.style.height = canvasOrig.height + 'px';
+      ctxOrig.imageSmoothingEnabled = false;
+      ctxOrig.drawImage(img, 0, 0, canvasOrig.width, canvasOrig.height);
+
+      modePanel.style.display    = 'block';
+      previewPanel.style.display = 'block';
+      settingsPanel.style.display = 'block';
+      downloadSection.style.display = 'none';
+      generateBtn.disabled = false;
+      updateTotemPreview();
+    };
+    img.src = evt.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ══════════════════════════════════════════════
+//  TOGGLES
+// ══════════════════════════════════════════════
+skinToggle.addEventListener('click', () => {
+  S.isSkin = !S.isSkin;
+  skinToggle.classList.toggle('active', S.isSkin);
+  overlayToggle.classList.toggle('disabled', !S.isSkin);
+  updateCharNotice();
+  if (S.loaded) updateTotemPreview();
+});
+
+overlayToggle.addEventListener('click', () => {
+  if (!S.isSkin) return;
+  S.overlay = !S.overlay;
+  overlayToggle.classList.toggle('active', S.overlay);
+  if (S.loaded) updateTotemPreview();
+});
+
+// ══════════════════════════════════════════════
+//  MODE TABS
+// ══════════════════════════════════════════════
+window.setMode = function(m) {
+  S.mode = m;
+  document.getElementById('tabFace').classList.toggle('active', m === 'face');
+  document.getElementById('tabChar').classList.toggle('active', m === 'char');
+  updateCharNotice();
+  if (S.loaded) updateTotemPreview();
+};
+
+function updateCharNotice() {
+  charNotice.style.display = (S.mode === 'char' && !S.isSkin) ? 'block' : 'none';
+}
+
+// ══════════════════════════════════════════════
+//  SIZE / VERSION BUTTONS
+// ══════════════════════════════════════════════
+document.getElementById('sizeRow').querySelectorAll('.size-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#sizeRow .size-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    S.texSize = parseInt(btn.dataset.size);
+    totemSizeLabel.textContent = `${S.texSize}×${S.texSize} px`;
+    if (S.loaded) updateTotemPreview();
+  });
+});
+
+document.getElementById('versionRow').querySelectorAll('.size-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#versionRow .size-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    S.packFmt = parseInt(btn.dataset.pack);
+  });
+});
+
+// ══════════════════════════════════════════════
+//  TOTEM RENDERERS
+// ══════════════════════════════════════════════
+
+/* Helper: draw a region from img onto target canvas ctx, no smoothing */
+function drawRegion(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+/**
+ * MODE 1 – FACE ONLY
+ * Crops the face from a skin or just scales the whole image.
+ */
+function renderFace(size) {
+  workCanvas.width  = size;
+  workCanvas.height = size;
+  ctxWork.clearRect(0, 0, size, size);
+  ctxWork.imageSmoothingEnabled = (size > 64);
+
+  const img = S.img;
+
+  if (S.isSkin) {
+    // Face: grid-coords (8,8)–(16,16) on 64×64 reference
+    const iw = img.width, ih = img.height;
+    const fx = 8/64*iw, fy = 8/64*ih, fw = 8/64*iw, fh = 8/64*ih;
+    ctxWork.drawImage(img, fx, fy, fw, fh, 0, 0, size, size);
+    if (S.overlay) {
+      const ox = 40/64*iw, oy = 8/64*ih, ow = 8/64*iw, oh = 8/64*ih;
+      ctxWork.drawImage(img, ox, oy, ow, oh, 0, 0, size, size);
+    }
+  } else {
+    // Cover-fit
+    const ratio = img.width / img.height;
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (ratio > 1) { sw = img.height; sx = (img.width - sw) / 2; }
+    else if (ratio < 1) { sh = img.width; sy = (img.height - sh) / 2; }
+    ctxWork.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
+  }
+}
+
+/**
+ * MODE 2 – CHARACTER (chibi totem pose)
+ *
+ * Layout (all values in fractions of `size`):
+ *
+ *   ░░ ██████████ ░░   ← Arms raised up (start at y = 0.1)
+ *   ██ ██ HEAD ██ ██
+ *   ██ ██ HEAD ██ ██
+ *   ░░ ██ BODY ██ ░░
+ *   ░░ ██ BODY ██ ░░
+ *   ░░ ██LG ██RG ░░   ← Legs
+ *
+ * Skin layout (64×64, new format):
+ *   Face front  : (8,8)  8×8
+ *   Head overlay: (40,8) 8×8
+ *   Body front  : (20,20) 8×12
+ *   Right arm F : (44,20) 4×12
+ *   Left arm F  : (36,52) 4×12
+ *   Right leg F : (4,20)  4×12
+ *   Left leg F  : (20,52) 4×12
+ */
+function renderCharacter(size) {
+  workCanvas.width  = size;
+  workCanvas.height = size;
+  ctxWork.clearRect(0, 0, size, size);
+  ctxWork.imageSmoothingEnabled = false;
+
+  const img  = S.img;
+  const iw   = img.width;
+  const ih   = img.height;
+
+  // ── proportional layout (all relative to size) ──
+  const u = size / 16;  // 1 "unit" = 1 pixel in 16×16 space
+
+  // Head block: 8u wide, 7u tall, centred horizontally, starts at y=1u
+  const headW  = Math.round(8  * u);
+  const headH  = Math.round(7  * u);
+  const headX  = Math.round(4  * u);
+  const headY  = Math.round(1  * u);
+
+  // Body: 6u wide, 4u tall, centred, starts just below head
+  const bodyW  = Math.round(6  * u);
+  const bodyH  = Math.round(4  * u);
+  const bodyX  = Math.round(5  * u);
+  const bodyY  = headY + headH;
+
+  // Arms: 2u wide, 6u tall, flush with head sides, start at y=1u (raised)
+  const armW   = Math.round(2  * u);
+  const armH   = Math.round(6  * u);
+  const armY   = Math.round(1  * u);
+  const lArmX  = headX - armW;
+  const rArmX  = headX + headW;
+
+  // Legs: 3u wide, 4u tall
+  const legW   = Math.round(3  * u);
+  const legH   = Math.round(4  * u);
+  const legY   = bodyY + bodyH - Math.round(0.5 * u);
+  const lLegX  = Math.round(4.5 * u);
+  const rLegX  = lLegX + legW;
+
+  // ── skin pixel coords (scaled from 64×64 reference) ──
+  function sc(v, dim) { return v / 64 * (dim === 'w' ? iw : ih); }
+
+  // Helpers for skin regions
+  const face  = { sx:sc(8,'w'),  sy:sc(8,'h'),  sw:sc(8,'w'),  sh:sc(8,'h')  };
+  const hat   = { sx:sc(40,'w'), sy:sc(8,'h'),  sw:sc(8,'w'),  sh:sc(8,'h')  };
+  const body  = { sx:sc(20,'w'), sy:sc(20,'h'), sw:sc(8,'w'),  sh:sc(12,'h') };
+  const rArm  = { sx:sc(44,'w'), sy:sc(20,'h'), sw:sc(4,'w'),  sh:sc(12,'h') };
+  const lArm  = { sx:sc(36,'w'), sy:sc(52,'h'), sw:sc(4,'w'),  sh:sc(12,'h') };
+  const rLeg  = { sx:sc(4,'w'),  sy:sc(20,'h'), sw:sc(4,'w'),  sh:sc(12,'h') };
+  const lLeg  = { sx:sc(20,'w'), sy:sc(52,'h'), sw:sc(4,'w'),  sh:sc(12,'h') };
+
+  // ── draw ──
+  // Right arm (mirrored — right side of screen = left arm of char)
+  ctxWork.save();
+  ctxWork.scale(-1, 1);
+  ctxWork.drawImage(img, rArm.sx, rArm.sy, rArm.sw, rArm.sh,
+    -(lArmX + armW), armY, armW, armH);
+  ctxWork.restore();
+
+  // Left arm
+  ctxWork.drawImage(img, lArm.sx, lArm.sy, lArm.sw, lArm.sh,
+    rArmX, armY, armW, armH);
+
+  // Head — face
+  ctxWork.drawImage(img, face.sx, face.sy, face.sw, face.sh,
+    headX, headY, headW, headH);
+
+  // Head overlay
+  if (S.overlay) {
+    ctxWork.drawImage(img, hat.sx, hat.sy, hat.sw, hat.sh,
+      headX - Math.round(0.5*u), headY - Math.round(0.5*u),
+      headW + Math.round(u), headH + Math.round(u));
+  }
+
+  // Body
+  ctxWork.drawImage(img, body.sx, body.sy, body.sw, body.sh,
+    bodyX, bodyY, bodyW, bodyH);
+
+  // Left leg (right side on screen)
+  ctxWork.drawImage(img, lLeg.sx, lLeg.sy, lLeg.sw, lLeg.sh,
+    rLegX, legY, legW, legH);
+
+  // Right leg (left side on screen)
+  ctxWork.save();
+  ctxWork.scale(-1, 1);
+  ctxWork.drawImage(img, rLeg.sx, rLeg.sy, rLeg.sw, rLeg.sh,
+    -(lLegX + legW), legY, legW, legH);
+  ctxWork.restore();
+}
+
+// ══════════════════════════════════════════════
+//  UPDATE PREVIEW
+// ══════════════════════════════════════════════
+function buildTexture(size) {
+  if (S.mode === 'char' && S.isSkin) {
+    renderCharacter(size);
+  } else {
+    renderFace(size);
+  }
+}
+
+function updateTotemPreview() {
+  buildTexture(S.texSize);
+  canvasTotem.width  = S.texSize;
+  canvasTotem.height = S.texSize;
+  canvasTotem.style.width  = '128px';
+  canvasTotem.style.height = '128px';
+  ctxTotem.imageSmoothingEnabled = false;
+  ctxTotem.drawImage(workCanvas, 0, 0);
+  totemSizeLabel.textContent = `${S.texSize}×${S.texSize} px`;
+}
+
+// ══════════════════════════════════════════════
+//  GENERATE
+// ══════════════════════════════════════════════
+generateBtn.addEventListener('click', async () => {
+  if (!S.loaded) return;
+  generateBtn.disabled = true;
+  downloadSection.style.display = 'none';
+  progressWrap.style.display = 'block';
+  progressFill.style.width = '0%';
+
+  await sleep(50);
+  progressFill.style.width = '30%';
+
+  buildTexture(S.texSize);
+
+  await sleep(150);
+  progressFill.style.width = '60%';
+
+  const pngBlob = await canvasToBlob(workCanvas);
+  const pngAB   = await blobToAB(pngBlob);
+
+  progressFill.style.width = '80%';
+
+  const zip  = new JSZip();
+  const name = packNameInput.value.trim() || 'ShadowTLS Totem';
+  const meta = { pack: { pack_format: S.packFmt, description: `§6${name} §r- §aФП ShadowTLS` } };
+  zip.file('pack.mcmeta', JSON.stringify(meta, null, 2));
+  zip.folder('assets').folder('minecraft').folder('textures').folder('item')
+     .file('totem_of_undying.png', pngAB);
+
+  // pack icon (64×64)
+  const ic  = document.createElement('canvas'); ic.width = ic.height = 64;
+  const ict = ic.getContext('2d'); ict.imageSmoothingEnabled = false;
+  ict.drawImage(workCanvas, 0, 0, 64, 64);
+  const icBlob = await canvasToBlob(ic);
+  zip.file('pack.png', await blobToAB(icBlob));
+
+  progressFill.style.width = '95%';
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  const url     = URL.createObjectURL(zipBlob);
+  progressFill.style.width = '100%';
+  await sleep(250);
+
+  const safe = name.replace(/[^a-zA-Zа-яА-Я0-9_\- ]/g, '').replace(/ /g, '_');
+  downloadBtn.href     = url;
+  downloadBtn.download = `${safe}.zip`;
+  downloadSection.style.display = 'block';
+  progressWrap.style.display    = 'none';
+  generateBtn.disabled = false;
+  downloadSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+// ══════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════
+function sleep(ms)       { return new Promise(r => setTimeout(r, ms)); }
+function canvasToBlob(c) { return new Promise(r => c.toBlob(r, 'image/png')); }
+function blobToAB(blob)  { return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=e=>res(e.target.result); r.onerror=rej; r.readAsArrayBuffer(blob); }); }
+</script>
+</body>
+</html>
